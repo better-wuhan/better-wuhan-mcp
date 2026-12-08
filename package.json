@@ -9,7 +9,7 @@
     "node": ">=18.0.0"
   },
   "bin": {
-    "better-wuhan-mcp": "./bin/better-wuhan-mcp.js"
+    "better-wuhan-mcp": "bin/better-wuhan-mcp.js"
   },
   "files": [
     "bin/",
@@ -30,7 +30,7 @@
   "homepage": "https://www.betterwuhan.com/about.html#license",
   "repository": {
     "type": "git",
-    "url": "https://github.com/better-wuhan/better-wuhan-mcp.git"
+    "url": "git+https://github.com/better-wuhan/better-wuhan-mcp.git"
   },
   "bugs": {
     "url": "https://github.com/better-wuhan/better-wuhan-mcp/issues"
