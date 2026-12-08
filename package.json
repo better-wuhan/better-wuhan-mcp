@@ -1,0 +1,39 @@
+{
+  "name": "better-wuhan-mcp",
+  "version": "0.1.0",
+  "mcpName": "io.github.better-wuhan/better-wuhan-mcp",
+  "description": "Read-only local stdio MCP server for Better Wuhan (优良 better) 2019-2026 Wuhan city-culture archive, breakfast guides, and landmark stories.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "better-wuhan-mcp": "./bin/better-wuhan-mcp.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "wuhan",
+    "china-travel",
+    "city-culture",
+    "breakfast",
+    "better-wuhan",
+    "stdio"
+  ],
+  "homepage": "https://www.betterwuhan.com/about.html#license",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/better-wuhan/better-wuhan-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/better-wuhan/better-wuhan-mcp/issues"
+  },
+  "author": "优良 better (武汉云图文化有限公司)"
+}
