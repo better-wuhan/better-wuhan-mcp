@@ -1,6 +1,6 @@
 {
   "name": "better-wuhan-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "mcpName": "io.github.better-wuhan/better-wuhan-mcp",
   "description": "Read-only local stdio MCP server for Better Wuhan (优良 better) 2019-2026 Wuhan city-culture archive, breakfast guides, and landmark stories.",
   "license": "MIT",

@@ -14,13 +14,13 @@ const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, o
 export const TOOLS = [
   {
     name: 'search_wuhan_archive',
-    description: 'Search Better Wuhan (优良 better) 2019-2026 Wuhan city-culture metadata index by keyword, landmark, district, topic, or year. Omit query with filters to browse recent articles.',
+    description: 'Search Better Wuhan (优良 better) 2019-2026 Wuhan city-culture metadata index by keyword, landmark, district, topic, or year. Accepts natural-language questions; breakfast, city-walk, weekend and brand questions also return `hubs` (official landing pages and the tool to call next). Omit query with filters to browse recent articles.',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Archive is in Simplified Chinese; pass Chinese keywords or place names (e.g. 巴公房子, 兰陵路, 跳东湖, 过早, 昙华林). Optional when using filters.' },
+        query: { type: 'string', description: 'Chinese keywords, place names or a question (e.g. 巴公房子, 兰陵路, 跳东湖, 武汉过早吃什么). Traditional Chinese and common English names (Yellow Crane Tower, hot dry noodles) are mapped. Optional when using filters.' },
         district: { type: 'string', enum: ['hankou', 'wuchang', 'hanyang', 'east-lake', 'guanggu'], description: 'Filter by Wuhan district' },
-        topic: { type: 'string', description: 'Filter by topic ID (e.g. food, city, art, people, stage, weekly, donghu)' },
+        topic: { type: 'string', description: 'Filter by topic or area ID from list_wuhan_topics (food, city, art, people, stage, weekly, donghu, hankou, ...); unknown IDs return UNKNOWN_TOPIC with the valid list' },
         year_from: { type: 'integer', description: 'Start year (e.g. 2023)' },
         year_to: { type: 'integer', description: 'End year (e.g. 2026)' },
         limit: { type: 'integer', minimum: 1, maximum: 20, default: 8, description: 'Max results (1-20, default 8)' },
@@ -68,8 +68,8 @@ export const TOOLS = [
   },
 ]
 
-const okTool = (payload) => ({ content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }] })
-const errTool = (code, message) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: code, message }, null, 2) }] })
+const okTool = (payload) => ({ content: [{ type: 'text', text: JSON.stringify(payload) }] })
+const errTool = (code, message) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: code, message }) }] })
 const cacheMeta = (res) => ({ cache_status: res.cacheStatus, ...(res.cacheWarning ? { cache_warning: res.cacheWarning } : {}) })
 
 export function createMcpHandler(client = new BetterWuhanClient()) {
@@ -161,27 +161,30 @@ export function createMcpHandler(client = new BetterWuhanClient()) {
 }
 
 export function startStdioServer(options = {}) {
-  const handleMessage = createMcpHandler(options.client || new BetterWuhanClient(options))
-  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
+  const client = options.client || new BetterWuhanClient(options)
+  client.warm?.() // load disk cache / start fetching before the first tool call arrives
+  const handleMessage = createMcpHandler(client)
   const send = (obj) => process.stdout.write(`${JSON.stringify(obj)}\n`)
   let pending = 0
-  let stdinClosed = false
-  const maybeExit = () => { if (stdinClosed && pending === 0) process.exit(0) }
-
-  rl.on('line', (line) => {
-    const trimmed = line.trim()
-    if (!trimmed) return
-    let parsed
-    try { parsed = JSON.parse(trimmed) } catch { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); return }
+  let closed = false
+  // Let an in-flight cache refresh finish its disk write (bounded by the fetch timeout) so the next process starts fresh.
+  const maybeExit = () => closed && pending === 0 && Promise.resolve(client.idle?.()).then(() => process.exit(0))
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
+  rl.on('line', async (line) => {
+    if (!line.trim()) return
+    let msg
+    try { msg = JSON.parse(line) } catch { return send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }) }
     pending += 1
-    Promise.resolve()
-      .then(() => handleMessage(parsed))
-      .then((reply) => { if (reply !== null) send(reply) })
-      .catch((err) => {
-        process.stderr.write(`[better-wuhan-mcp] unhandled error: ${err?.stack || err}\n`)
-        if (parsed?.id !== undefined) send({ jsonrpc: '2.0', id: parsed.id, error: { code: -32603, message: 'Internal error' } })
-      })
-      .finally(() => { pending -= 1; maybeExit() })
+    try {
+      const reply = await handleMessage(msg)
+      if (reply !== null) send(reply)
+    } catch (err) {
+      process.stderr.write(`[better-wuhan-mcp] unhandled error: ${err?.stack || err}\n`)
+      if (msg?.id !== undefined) send({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: 'Internal error' } })
+    } finally {
+      pending -= 1
+      maybeExit()
+    }
   })
-  rl.on('close', () => { stdinClosed = true; maybeExit() })
+  rl.on('close', () => { closed = true; maybeExit() })
 }

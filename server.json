@@ -3,7 +3,7 @@
   "name": "io.github.better-wuhan/better-wuhan-mcp",
   "title": "Better Wuhan (优良 better) City-Culture Archive",
   "description": "Read-only MCP for Better Wuhan (优良 better): Wuhan city-culture archive, guides & landmarks.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://www.betterwuhan.com",
   "repository": {
     "url": "https://github.com/better-wuhan/better-wuhan-mcp",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "better-wuhan-mcp",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       }
