@@ -1,4 +1,7 @@
-name: Publish to Official MCP Registry
+name: Publish to npm and Official MCP Registry
+# Release order is enforced here: npm first, wait until the version is visible,
+# then register server.json. Push a v* tag whose version matches package.json
+# and server.json. npm auth uses Trusted Publishing (OIDC); no NPM_TOKEN secret.
 on:
   workflow_dispatch:
   push:
@@ -9,11 +12,44 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.23
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check versions match
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          SRV=$(node -p "require('./server.json').version")
+          SRV_NPM=$(node -p "require('./server.json').packages[0].version")
+          echo "package.json=$PKG server.json=$SRV server.json.packages[0]=$SRV_NPM ref=$GITHUB_REF_NAME"
+          [ "$PKG" = "$SRV" ] && [ "$PKG" = "$SRV_NPM" ] || { echo "::error::version mismatch"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$PKG" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match v$PKG"; exit 1
+          fi
+          echo "VERSION=$PKG" >> "$GITHUB_ENV"
+      - name: Publish to npm (skip if already published)
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "$NAME@$VERSION already on npm, skipping"
+          else
+            npm publish --access public
+          fi
+      - name: Wait until npm serves the version
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          for i in $(seq 1 30); do
+            npm view "$NAME@$VERSION" version >/dev/null 2>&1 && { echo "visible after $i tries"; exit 0; }
+            sleep 10
+          done
+          echo "::error::$NAME@$VERSION not visible on npm after 5 minutes"; exit 1
       - name: Install mcp-publisher
         run: |
-          curl -sSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar -xz mcp-publisher
+          curl -sSfL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar -xz mcp-publisher
           chmod +x ./mcp-publisher
       - name: Login via GitHub OIDC
         run: ./mcp-publisher login github-oidc
